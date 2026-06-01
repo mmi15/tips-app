@@ -171,6 +171,14 @@ body {
   border-radius: 4px;
 }
 
+.email-digest-hint.warn {
+  color: #e8b86d;
+}
+
+.email-digest-hint.ok {
+  color: #7dcea0;
+}
+
 .badge-admin {
   display: inline-block;
   margin-left: 0.5rem;

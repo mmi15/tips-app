@@ -15,6 +15,8 @@ class UserPreferencesRead(BaseModel):
     locale: str
     iana_timezone: Optional[str] = None
     email_digest_enabled: bool = False
+    # Calculado en la API: el servidor puede enviar correo (SMTP_HOST definido).
+    email_digest_available: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

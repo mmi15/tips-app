@@ -4,8 +4,8 @@ import shutil
 import time
 import pytest
 from app.main import app
-from app.db.models import Base
-from app.db.session import engine
+from app.db.models import Base, User
+from app.db.session import engine, SessionLocal
 from fastapi.testclient import TestClient
 
 # ==============================
@@ -24,7 +24,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH.as_posix()}"
 
 # Default values for required environment variables
 os.environ.setdefault("JWT_SECRET", "testingsecret")
-os.environ.setdefault("ADMIN_EMAIL", "admin@test.local")
+os.environ.setdefault("ADMIN_EMAIL", "admin@example.com")
 
 
 # ------------------------------
@@ -70,6 +70,16 @@ def client():
         yield c
 
 
+@pytest.fixture
+def db_session():
+    """Sesión SQLAlchemy por test (lecturas/escrituras directas en BD)."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 # ==============================
 # Helper functions
 # ==============================
@@ -80,8 +90,11 @@ def _register(client, email, pwd="123456"):
     """
     Helper to register a new user.
     Asserts the registration request succeeds and returns the response JSON.
+    Idempotent across tests that share the session DB.
     """
     r = client.post("/auth/register", json={"email": email, "password": pwd})
+    if r.status_code == 400 and "already exists" in (r.text or "").lower():
+        return {"email": email}
     assert r.status_code in (200, 201), r.text
     return r.json()
 
@@ -100,14 +113,28 @@ def _login(client, email, pwd="123456"):
 # ------------------------------
 # Authenticated client fixtures
 # ------------------------------
+def _ensure_admin_flag(email: str) -> None:
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == email).first()
+        if user and not user.is_admin:
+            user.is_admin = True
+            db.add(user)
+            db.commit()
+    finally:
+        db.close()
+
+
 @pytest.fixture
 def admin_headers(client):
     """
     Registers and logs in the admin user.
     Returns the headers required for authorized admin requests.
     """
-    _register(client, os.environ.get("ADMIN_EMAIL", "admin@test.local"))
-    return _login(client, os.environ.get("ADMIN_EMAIL", "admin@test.local"))
+    email = os.environ.get("ADMIN_EMAIL", "admin@example.com")
+    _register(client, email)
+    _ensure_admin_flag(email)
+    return _login(client, email)
 
 
 @pytest.fixture
@@ -116,5 +143,5 @@ def user_headers(client):
     Registers and logs in a regular user.
     Returns the headers required for authorized user requests.
     """
-    _register(client, "user@test.local")
-    return _login(client, "user@test.local")
+    _register(client, "user@example.com")
+    return _login(client, "user@example.com")

@@ -10,7 +10,7 @@ def test_register_and_login(client):
     Test user registration and login process.
     Ensures that a new user can register and then log in successfully.
     """
-    email = "auth1@test.local"
+    email = "auth1@example.com"
 
     # Register a new user
     r = client.post("/auth/register",
@@ -31,7 +31,7 @@ def test_me_returns_user(client):
     Test the /auth/me endpoint.
     Ensures that an authenticated user can retrieve their own data.
     """
-    email = "auth2@test.local"
+    email = "auth2@example.com"
 
     # Register and log in to obtain a token
     client.post("/auth/register", json={"email": email, "password": "123456"})

@@ -134,6 +134,7 @@ def pick_daily_bundle(
     strategy: str = "latest",
     tz_name: str = "Europe/Madrid",
     topics_override: Optional[List[Topic]] = None,
+    as_of_date: Optional[date] = None,
 ) -> List[Tuple[Topic, List[Tip]]]:
     """
     Return a bundle of (topic, [tips]) for each subscribed topic.
@@ -156,7 +157,7 @@ def pick_daily_bundle(
         # If not enough undelivered tips, apply deterministic rotation fallback
         if len(picks) < per_topic:
             tz = ZoneInfo(tz_name)
-            today_local = datetime.now(tz).date()
+            today_local = as_of_date if as_of_date is not None else datetime.now(tz).date()
             all_q = select(Tip).where(
                 Tip.topic_id == topic.id,
                 Tip.status == PUBLISHED_STATUS,

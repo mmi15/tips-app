@@ -95,10 +95,19 @@ APP_ENV=development
 FREE_PLAN_MAX_FEEDS=3
 TIP_MAX_LENGTH=500
 
-# (If/when JWT auth is added)
 JWT_SECRET=change-me
 JWT_ALGORITHM=HS256
+
+# Email digest (optional — see .env.example and docs/13-Runbook.md)
+SMTP_HOST=smtp.ejemplo.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=tips@tudominio.com
 ```
+
+**Probar correo:** `python -m app.scripts.send_test_email --to tu@email.com`  
+**Enviar digests:** `python -m app.jobs.send_email_digest` (tras configurar SMTP y activar la preferencia en la UI).
 
 ### 4) Run migrations
 ```bash
@@ -174,11 +183,12 @@ Place unit tests under `tests/` (services, selectors) and integration tests for 
 
 ## 🗺️ Roadmap
 
-- [ ] JWT auth & roles (user/admin)  
+- [x] JWT auth & roles (user/admin)  
+- [x] Email digest (SMTP + job diario; ver Runbook)  
 - [ ] Tip deduplication (hash/similarity)  
-- [ ] Notifications: push + email  
+- [ ] Push notifications  
 - [ ] Premium plan & payments  
-- [ ] Admin dashboard (topics, feeds, moderation)  
+- [ ] Admin dashboard completo (topics, feeds)  
 - [ ] Observability (structured logs, metrics)  
 
 ---

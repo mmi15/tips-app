@@ -8,6 +8,15 @@ def test_preferences_get_default(client, user_headers):
     assert data["locale"] == "es"
     assert data["iana_timezone"] is None
     assert data["email_digest_enabled"] is False
+    assert "email_digest_available" in data
+
+
+def test_preferences_email_digest_available_reflects_smtp(client, user_headers, monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("SMTP_HOST", "")
+    assert client.get("/me/preferences", headers=user_headers).json()["email_digest_available"] is False
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    assert client.get("/me/preferences", headers=user_headers).json()["email_digest_available"] is True
 
 
 def test_preferences_patch_and_get(client, user_headers):

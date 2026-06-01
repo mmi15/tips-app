@@ -45,6 +45,7 @@ def send_daily_email_digests(db: Session, target_date: date) -> int:
                 strategy="latest",
                 tz_name=tz,
                 topics_override=topics_allowed,
+                as_of_date=target_date,
             )
             tips_flat = [tip for _, tips_list in bundle for tip in tips_list]
 

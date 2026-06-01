@@ -38,6 +38,7 @@
   let userLocale = "es";
   let currentIsAdmin = false;
   let adminTopicsCache = [];
+  let emailDigestAvailable = false;
   let apiInFlight = 0;
 
   const flash = $("flash");
@@ -213,8 +214,31 @@
     }
   }
 
-  function applyMeToPreferencesUi(me) {
-    userLocale = (me && me.locale) || "es";
+  function updateEmailDigestHint() {
+    const hint = $("email-digest-hint");
+    const digestEl = $("pref-email-digest");
+    if (!hint || !digestEl) return;
+    const wantsDigest = digestEl.checked;
+    if (!wantsDigest) {
+      hint.hidden = true;
+      hint.textContent = "";
+      hint.className = "hint email-digest-hint";
+      return;
+    }
+    hint.hidden = false;
+    if (emailDigestAvailable) {
+      hint.className = "hint email-digest-hint ok";
+      hint.textContent =
+        "El servidor puede enviar correo. Recibirás el resumen tras el job diario (misma selección que «Tips de hoy»).";
+    } else {
+      hint.className = "hint email-digest-hint warn";
+      hint.textContent =
+        "Preferencia guardada, pero el servidor no tiene SMTP configurado (SMTP_HOST en .env). No se enviarán correos hasta configurarlo.";
+    }
+  }
+
+  function applyPreferencesUi(prefs, me) {
+    userLocale = (prefs && prefs.locale) || (me && me.locale) || "es";
     const locSel = $("pref-locale");
     if (locSel) {
       const v = userLocale;
@@ -222,17 +246,28 @@
       else locSel.value = "es";
     }
     const tzEl = $("tz");
-    if (!tzEl) return;
-    if (me && me.iana_timezone && String(me.iana_timezone).trim()) {
-      tzEl.value = String(me.iana_timezone).trim();
-      persistTimeZone(tzEl.value);
-    } else {
-      tzEl.value = getSavedTimeZone();
+    if (tzEl) {
+      const stored =
+        (prefs && prefs.iana_timezone) ||
+        (me && me.iana_timezone) ||
+        "";
+      if (String(stored).trim()) {
+        tzEl.value = String(stored).trim();
+        persistTimeZone(tzEl.value);
+      } else {
+        tzEl.value = getSavedTimeZone();
+      }
     }
+    emailDigestAvailable = Boolean(prefs && prefs.email_digest_available);
     const digestEl = $("pref-email-digest");
     if (digestEl) {
-      digestEl.checked = Boolean(me && me.email_digest_enabled);
+      const enabled =
+        prefs && typeof prefs.email_digest_enabled === "boolean"
+          ? prefs.email_digest_enabled
+          : Boolean(me && me.email_digest_enabled);
+      digestEl.checked = enabled;
     }
+    updateEmailDigestHint();
   }
 
   async function refreshMe() {
@@ -240,7 +275,12 @@
     try {
       const me = await api("/auth/me", { method: "GET" });
       $("user-email").textContent = me.email || "";
-      applyMeToPreferencesUi(me);
+      try {
+        const prefs = await api("/me/preferences", { method: "GET" });
+        applyPreferencesUi(prefs, me);
+      } catch {
+        applyPreferencesUi(null, me);
+      }
       currentIsAdmin = Boolean(me.is_admin);
       const badge = $("admin-badge");
       if (badge) badge.hidden = !currentIsAdmin;
@@ -771,20 +811,26 @@
         method: "PATCH",
         body: JSON.stringify(body),
       });
-      userLocale = updated.locale || "es";
-      if (updated.iana_timezone) {
-        $("tz").value = updated.iana_timezone;
-        persistTimeZone(updated.iana_timezone);
+      applyPreferencesUi(updated, null);
+      if (updated.email_digest_enabled && !updated.email_digest_available) {
+        showFlash(
+          "Preferencias guardadas. El correo no se enviará hasta que el administrador configure SMTP en el servidor.",
+          "ok"
+        );
       } else {
-        persistTimeZone($("tz").value);
+        showFlash("Preferencias guardadas.", "ok");
       }
-      showFlash("Preferencias guardadas.", "ok");
     } catch (e) {
       showFlash(e.message, "error");
     } finally {
       submit.disabled = false;
     }
   });
+
+  const digestCheckbox = $("pref-email-digest");
+  if (digestCheckbox) {
+    digestCheckbox.addEventListener("change", () => updateEmailDigestHint());
+  }
 
   $("tz").addEventListener("change", () => {
     persistTimeZone($("tz").value);

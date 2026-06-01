@@ -20,17 +20,23 @@ from app.services.tips import (
 )
 from app.services.selector import pick_daily_bundle
 from app.services.plan_policy import apply_plan_policy
+from app.services.mail import smtp_configured
 
 
 # Router for "me" (current authenticated user) endpoints.
 router = APIRouter(prefix="/me", tags=["me"])
 
 
+def _preferences_response(user: User) -> UserPreferencesRead:
+    base = UserPreferencesRead.model_validate(user)
+    return base.model_copy(update={"email_digest_available": smtp_configured()})
+
+
 @router.get("/preferences", response_model=UserPreferencesRead)
 def get_my_preferences(
     current_user: User = Depends(get_current_active_user),
 ):
-    return UserPreferencesRead.model_validate(current_user)
+    return _preferences_response(current_user)
 
 
 @router.patch("/preferences", response_model=UserPreferencesRead)
@@ -49,7 +55,7 @@ def patch_my_preferences(
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
-    return UserPreferencesRead.model_validate(current_user)
+    return _preferences_response(current_user)
 
 
 @router.get("/tips/today", response_model=TodayTips)

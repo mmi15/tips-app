@@ -44,7 +44,7 @@ def test_admin_can_create_tip(client, admin_headers):
     r = client.post(
         "/topics",
         headers=admin_headers,
-        json={"name": "Manga", "slug": "manga", "is_active": True},
+        json={"name": "Manga Roles", "slug": "manga-roles-tip", "is_active": True},
     )
     assert r.status_code in (200, 201), r.text
     topic_id = r.json()["id"]
@@ -65,17 +65,11 @@ def test_admin_can_create_tip(client, admin_headers):
     assert tip["title"] == tip_payload["title"]
 
 
-def test_non_admin_cannot_create_tip(client, user_headers):
+def test_non_admin_cannot_create_tip(client, admin_headers, user_headers):
     """
     Verify that non-admin users cannot create tips.
     """
-    # Log in as admin to create a topic
-    admin_login = client.post(
-        "/auth/login", json={"email": "admin@test.local", "password": "123456"}
-    )
-    admin_headers2 = {
-        "Authorization": f"Bearer {admin_login.json()['access_token']}"
-    }
+    admin_headers2 = admin_headers
 
     # Admin creates a topic
     r = client.post(
